@@ -1,24 +1,9 @@
 image:
   repository: registry.internal.rojandinc.se/rojandincse
   tag: latest
+# Ingress is owned by the Anubis release (see environment/anubis/values.yaml).
 ingress:
-  enabled: true
-  className: traefik
-  annotations:
-    external-dns.kubernetes.io/hostname: "www.rojandinc.se"
-    external-dns.kubernetes.io/target: tunnel.rojandinc.se
-    external-dns.kubernetes.io/cloudflare-proxied: "true"
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
-  hosts:
-    - host: www.rojandinc.se
-      paths:
-        - path: /
-          pathType: ImplementationSpecific
-    - host: rojandinc.se
-      paths:
-        - path: /
-          pathType: ImplementationSpecific
+  enabled: false
 env:
   - name: PORT
     value: "80"

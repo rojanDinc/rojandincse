@@ -1,0 +1,10 @@
+bots:
+  # Allow health checks without a challenge.
+  - name: allow-healthz
+    path_regex: ^/healthz$
+    action: ALLOW
+
+  # Upstream default policy: denies pathological and AI scrapers, allows
+  # well-behaved search engine crawlers and well-known routes, and challenges
+  # generic browsers with a proof-of-work challenge.
+  - import: (data)/meta/default-config.yaml

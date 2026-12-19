@@ -57,3 +57,23 @@ steps:
     when:
       - event: [push]
         branch: [main]
+  - name: deploy-anubis
+    image: pelotech/drone-helm3
+    settings:
+      mode: upgrade
+      namespace: apps
+      release: anubis
+      add_repos: ["rojandinc=https://rojandinc.github.io/helm-charts"]
+      chart: rojandinc/web
+      chart_version: 0.2.0
+      skip_tls_verify: true
+      values_files:
+        - "environment/anubis/values.yaml"
+      api_server:
+        from_secret: api_server
+      kubernetes_token:
+        from_secret: kubernetes_token
+    depends_on: [deploy]
+    when:
+      - event: [push]
+        branch: [main]
