@@ -1,0 +1,120 @@
+# Anubis (https://anubis.techaro.lol) bot-filtering reverse proxy deployed with rojandinc/web.
+# Request path: Ingress -> anubis:8080 -> rojandincse-web:80.
+#
+# Prerequisites (created once, see README):
+#   - Secret anubis-key with key ED25519_PRIVATE_KEY_HEX
+#   - ConfigMap anubis-bot-policy with key botPolicy.yaml
+
+fullnameOverride: anubis
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/techarohq/anubis
+  tag: "v1.29.0"
+  pullPolicy: IfNotPresent
+
+service:
+  enabled: true
+  type: ClusterIP
+  port: 8080
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+
+env:
+  - name: BIND
+    value: ":8080"
+  - name: TARGET
+    value: "http://rojandincse-web.apps.svc.cluster.local:80"
+  - name: POLICY_FNAME
+    value: "/data/cfg/botPolicy.yaml"
+  - name: METRICS_BIND
+    value: ":9090"
+  - name: SERVE_ROBOTS_TXT
+    value: "true"
+  - name: COOKIE_DOMAIN
+    value: "rojandinc.se"
+  # Traffic reaches Traefik through Cloudflare Tunnel, so trust Cloudflare's client IP header.
+  - name: CUSTOM_REAL_IP_HEADER
+    value: "CF-Connecting-IP"
+  - name: OG_PASSTHROUGH
+    value: "true"
+  - name: OG_EXPIRY_TIME
+    value: "24h"
+
+envSecrets:
+  - name: ED25519_PRIVATE_KEY_HEX
+    secretName: anubis-key
+    secretKey: ED25519_PRIVATE_KEY_HEX
+
+volumes:
+  - name: bot-policy
+    configMap:
+      name: anubis-bot-policy
+
+volumeMounts:
+  - name: bot-policy
+    mountPath: /data/cfg
+    readOnly: true
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 750m
+    memory: 256Mi
+
+livenessProbe:
+  enabled: true
+  probe:
+    exec:
+      command: ["anubis", "--healthcheck"]
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+readinessProbe:
+  enabled: true
+  probe:
+    exec:
+      command: ["anubis", "--healthcheck"]
+    initialDelaySeconds: 3
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    external-dns.kubernetes.io/hostname: "www.rojandinc.se"
+    external-dns.kubernetes.io/target: tunnel.rojandinc.se
+    external-dns.kubernetes.io/cloudflare-proxied: "true"
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+  hosts:
+    - host: www.rojandinc.se
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+    - host: rojandinc.se
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
